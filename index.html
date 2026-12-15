@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Unsought Studio (无人问津工作室) — Busy Manor</title>
+  <title>Unsought Studio (无人问津工作室)</title>
   <style>
     :root {
       --bg: #f6f1e2;
@@ -32,7 +32,13 @@
       box-shadow: 0 8px 24px rgba(59, 42, 34, 0.08);
     }
     h1 { margin: 0 0 8px; font-size: 1.75rem; }
-    .sub { color: var(--muted); margin: 0 0 24px; }
+    .sub { color: var(--muted); margin: 0 0 16px; }
+    .studio-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
     .game-card {
       background: #fbf6ea;
       border: 1px solid var(--border);
@@ -52,6 +58,11 @@
       font-weight: 600;
       font-size: 0.95rem;
     }
+    a.btn.secondary {
+      background: #fbf1e1;
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
     a.btn:hover { opacity: 0.92; }
     footer {
       border-top: 1px solid var(--border);
@@ -66,6 +77,10 @@
   <main>
     <h1>Unsought Studio <span style="font-weight:500;font-size:0.72em;color:var(--muted);">· 无人问津工作室</span></h1>
     <p class="sub">Independent cross-platform casual simulation games.</p>
+    <div class="studio-actions">
+      <a class="btn" href="./privacy/">Privacy Policy / 隐私政策</a>
+      <a class="btn secondary" href="./app-ads.txt">app-ads.txt</a>
+    </div>
 
     <section class="game-card">
       <h2>Busy Manor (《庄主很忙》)</h2>
@@ -73,11 +88,12 @@
       <p>
         Manage a cozy farmhouse courtyard, grow fresh crops and raise animals, plan daily kitchen prep, and cook rustic dishes across bustling wood-fired woks.
       </p>
-      <a class="btn" href="./privacy/busy-manor/">Privacy Policy / 隐私政策</a>
+      <a class="btn secondary" href="./privacy/">Privacy Policy / 隐私政策</a>
     </section>
 
     <footer>
       Developer Contact: <a href="mailto:unsought.studio@gmail.com">unsought.studio@gmail.com</a>
+      · <a href="./privacy/">Privacy Policy</a>
       · <a href="./app-ads.txt">app-ads.txt</a>
     </footer>
   </main>
