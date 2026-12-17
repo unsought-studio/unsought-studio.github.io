@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="usLightLeftClip">
+      <path d="M 272 134
+               C 212 126, 152 192, 116 356
+               A 22 22 0 0 0 158 366
+               C 182 266, 216 176, 268 170
+               A 18 18 0 0 0 272 134 Z"/>
+    </clipPath>
+
+    <clipPath id="usLightRightClip">
+      <path d="M 322 184
+               A 19 19 0 0 0 298 212
+               C 320 240, 336 292, 354 366
+               A 22 22 0 0 0 396 356
+               C 376 260, 350 212, 322 184 Z"/>
+    </clipPath>
+
+    <filter id="usLightBlur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="52"/>
+    </filter>
+
+    <radialGradient id="usLightAura" cx="50%" cy="50%" r="46%">
+      <stop offset="0%" stop-color="#FFE0A3" stop-opacity="0.58"/>
+      <stop offset="52%" stop-color="#FFC46B" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFB84D" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="usLightStar" cx="35%" cy="33%" r="74%">
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="52%" stop-color="#FF7A45"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="#FFFFFF"/>
+
+  <ellipse cx="254" cy="284" rx="76" ry="88" fill="url(#usLightAura)"/>
+
+  <g clip-path="url(#usLightLeftClip)">
+    <rect x="80" y="96" width="234" height="320" fill="#2563EB"/>
+    <g filter="url(#usLightBlur)">
+      <circle cx="236" cy="144" r="112" fill="#5B5CF6"/>
+      <circle cx="150" cy="272" r="108" fill="#0EA5E9"/>
+      <circle cx="134" cy="374" r="88" fill="#06B6D4"/>
+    </g>
+  </g>
+
+  <g clip-path="url(#usLightRightClip)">
+    <rect x="268" y="148" width="164" height="272" fill="#0EA5E9"/>
+    <g filter="url(#usLightBlur)">
+      <circle cx="316" cy="200" r="96" fill="#2563EB"/>
+      <circle cx="364" cy="292" r="100" fill="#06B6D4"/>
+      <circle cx="380" cy="374" r="86" fill="#10D39A"/>
+    </g>
+  </g>
+
+  <path d="M 254 242
+           C 254 267, 271 284, 296 284
+           C 271 284, 254 301, 254 326
+           C 254 301, 237 284, 212 284
+           C 237 284, 254 267, 254 242 Z"
+        fill="url(#usLightStar)"/>
+</svg>
