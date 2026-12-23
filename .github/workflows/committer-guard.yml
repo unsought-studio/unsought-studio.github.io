@@ -1,0 +1,147 @@
+name: Committer Guard
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: committer-guard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify-committer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify committer whitelist, commit message format, and public boundary
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - <<'EOF'
+          const { execFileSync } = require('node:child_process');
+
+          const ALLOWED_NAME = 'Unsought Studio';
+          const ALLOWED_EMAIL = 'unsought.studio@gmail.com';
+          const ZERO_SHA_RE = /^0+$/;
+          const ALLOWED_TYPES = [
+            'feat', 'fix', 'docs', 'refactor', 'perf',
+            'test', 'chore', 'style', 'build', 'ci', 'revert',
+          ];
+          const HEADER_RE = new RegExp(`^(${ALLOWED_TYPES.join('|')})(?:\\([^()\\r\\n]+\\))?!?: (.+)$`);
+          const ENGLISH_LEAD_VERB_RE =
+            /^(add|fix|update|remove|delete|rename|refactor|replace|restore|move|slim|use|prevent|guide|align|hide|expose|improve|implement|create|enable|disable|allow|support|make|clean|bump|overhaul|calibrate|regularize|switch|slow|enrich|unify|auto-merge|auto-pause|phase|button|realistic|independent)\s+/i;
+
+          function git(args) {
+            return execFileSync('git', args, { encoding: 'utf8' });
+          }
+
+          function commitExists(rev) {
+            if (!rev || ZERO_SHA_RE.test(rev)) return false;
+            try {
+              execFileSync('git', ['cat-file', '-e', `${rev}^{commit}`], { stdio: 'ignore' });
+              return true;
+            } catch {
+              return false;
+            }
+          }
+
+          function countHan(text) {
+            const m = text.match(/[\u4e00-\u9fff]/g);
+            return m ? m.length : 0;
+          }
+
+          function countLowerEnglishProseWords(text) {
+            const cleaned = text
+              .replace(/`[^`]*`/g, ' ')
+              .replace(/https?:\/\/\S+/g, ' ')
+              .replace(/[A-Za-z0-9]+(?:[/.\\_-][A-Za-z0-9]+)+/g, ' ');
+            let count = 0;
+            for (const tok of cleaned.split(/[\s,;:!?()[\]{}"'“”‘’、，。；：！？/+—–-]+/)) {
+              if (/^[a-z]{2,}$/.test(tok)) count += 1;
+            }
+            return count;
+          }
+
+          // 1. Check public repository boundary
+          const tracked = git(['ls-files']).split(/\r?\n/).filter(Boolean);
+          const forbiddenFiles = tracked.filter((f) =>
+            f === '.agents' || f.startsWith('.agents/') ||
+            f === '.claude' || f.startsWith('.claude/') ||
+            f === 'AGENTS.md' || f === 'CLAUDE.md'
+          );
+          if (forbiddenFiles.length > 0) {
+            console.error('Forbidden internal files detected in public repository:', forbiddenFiles.join(', '));
+            process.exit(1);
+          }
+
+          // 2. Resolve commit range
+          const ev = process.env.EVENT_NAME || '';
+          let revArgs = ['HEAD'];
+          if (ev === 'pull_request' && commitExists(process.env.PR_BASE_SHA) && commitExists(process.env.PR_HEAD_SHA)) {
+            revArgs = [`${process.env.PR_BASE_SHA}..${process.env.PR_HEAD_SHA}`];
+          } else if (ev === 'push' && commitExists(process.env.PUSH_BEFORE_SHA) && commitExists(process.env.PUSH_HEAD_SHA)) {
+            revArgs = [`${process.env.PUSH_BEFORE_SHA}..${process.env.PUSH_HEAD_SHA}`];
+          }
+
+          const raw = git(['log', '--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e', ...revArgs]);
+          const records = raw.split('\x1e').map((s) => s.trim()).filter(Boolean);
+          const errors = [];
+
+          for (const rec of records) {
+            const [sha, an, ae, cn, ce, body = ''] = rec.split('\x1f');
+            const shortSha = sha.slice(0, 8);
+            if (an.trim() !== ALLOWED_NAME || ae.trim().toLowerCase() !== ALLOWED_EMAIL) {
+              errors.push(`${shortSha}: unauthorized author "${an.trim()} <${ae.trim()}>" (allowed: ${ALLOWED_NAME} <${ALLOWED_EMAIL}>)`);
+            }
+            if (cn.trim() !== ALLOWED_NAME || ce.trim().toLowerCase() !== ALLOWED_EMAIL) {
+              errors.push(`${shortSha}: unauthorized committer "${cn.trim()} <${ce.trim()}>" (allowed: ${ALLOWED_NAME} <${ALLOWED_EMAIL}>)`);
+            }
+            const lines = body.split(/\r?\n/).map((l) => l.trimEnd());
+            while (lines.length && !lines[0].trim()) lines.shift();
+            if (lines.some((l) => /^\s*co-authored-by\s*:/i.test(l))) {
+              errors.push(`${shortSha}: Co-authored-by trailer is forbidden`);
+            }
+            const subject = (lines[0] || '').trim();
+            if (subject && !/^(Merge |Revert "|(fixup|squash|amend)! )/.test(subject)) {
+              const m = subject.match(HEADER_RE);
+              if (!m) {
+                errors.push(`${shortSha}: invalid commit subject format "${subject}"`);
+              } else {
+                const desc = m[2].trim();
+                const han = countHan(desc);
+                const eng = countLowerEnglishProseWords(desc);
+                if (han < 2 || ENGLISH_LEAD_VERB_RE.test(desc) || (eng >= 3 && han < eng * 2)) {
+                  errors.push(`${shortSha}: commit subject must be Simplified Chinese ("${subject}")`);
+                }
+              }
+            }
+          }
+
+          if (errors.length > 0) {
+            console.error(`Committer Guard failed (${errors.length} issue(s) across ${records.length} commit(s)):`);
+            for (const err of errors) console.error(`  - ${err}`);
+            process.exit(1);
+          }
+
+          console.log(`Committer Guard OK: verified ${records.length} commit(s) as ${ALLOWED_NAME} <${ALLOWED_EMAIL}>`);
+          EOF
